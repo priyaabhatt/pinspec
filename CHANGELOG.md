@@ -14,7 +14,7 @@
 
 - Buttons press in slightly, the { } picker grows from its trigger, toasts stay 4 seconds and fade out, and tooltips wait half a second; all of it is off with reduced motion, and nothing you trigger from the keyboard animates.
 - When Before and After are both wide, the copied image stacks them, Before above After, instead of shrinking them side by side.
-- New icon: a note pinned to an orange square.
+- New icon: a black yin-yang brushstroke on lime.
 - The copied image shows Before and After in one white frame with small before/after tags, both at the same scale, instead of grey panels.
 - With no After and no CSS change, the copied image shows just the element, untagged.
 - The copied image no longer has captions under the pictures, an empty Comment section, or the agent footer.
