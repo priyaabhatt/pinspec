@@ -106,6 +106,10 @@ async function addRow(page, ui, prop, value) {
   await page.waitForTimeout(100)
 }
 
+/** The Copy button, found by its visible name; it's aria-disabled (still focusable) until there's something to copy. */
+const copyButton = (page) => page.locator('pinspec-ui').getByRole('button', { name: 'Copy', exact: true })
+const copyDisabled = async (page) => (await copyButton(page).getAttribute('aria-disabled')) === 'true'
+
 async function key(page, k) {
   await page.keyboard.press(k)
   await page.waitForTimeout(120)
@@ -138,7 +142,7 @@ describe('pin flow', () => {
     // Live preview applies the snapped value.
     assert.equal(await page.locator('button.btn').evaluate((e) => getComputedStyle(e).width), '352px')
 
-    await ui('button[aria-label="Copy"]').click()
+    await copyButton(page).click()
     await page.waitForTimeout(2500)
     const png = await page.evaluate(async () => {
       const [item] = await navigator.clipboard.read()
@@ -176,13 +180,16 @@ describe('pin flow', () => {
     await pick(page, ui, 'button.btn', 0.25)
     await page.keyboard.type('wider')
     await addRow(page, ui, 'width', '350pz')
-    assert.equal(await ui('[role=alert]').textContent(), 'Not a valid width')
+    // The problem is linked to the input it describes, and announced politely as you type.
+    const input = ui('input[aria-label="width after"]')
+    assert.equal(await input.getAttribute('aria-invalid'), 'true')
+    assert.equal(await ui(`[id="${await input.getAttribute('aria-describedby')}"]`).textContent(), 'Not a valid width')
     assert.equal(await page.locator('button.btn').evaluate((e) => getComputedStyle(e).width), '232px')
     await page.keyboard.press('Backspace')
     await page.keyboard.press('Backspace')
     await page.keyboard.type('px')
     await page.waitForTimeout(100)
-    assert.equal(await ui('[role=alert]').count(), 0)
+    assert.equal(await input.getAttribute('aria-invalid'), null)
     assert.equal(await page.locator('button.btn').evaluate((e) => getComputedStyle(e).width), '352px')
     await page.close()
   })
@@ -203,13 +210,13 @@ describe('pin flow', () => {
   test('copy waits for something to hand off, and a comment is optional', async () => {
     const { page, ui } = await open('/')
     await pick(page, ui, 'button.btn', 0.25)
-    assert.equal(await ui('button[aria-label="Copy"]').isDisabled(), true)
+    assert.equal(await copyDisabled(page), true)
     await page.keyboard.type('x')
-    assert.equal(await ui('button[aria-label="Copy"]').isDisabled(), false)
+    assert.equal(await copyDisabled(page), false)
     await page.keyboard.press('Backspace')
-    assert.equal(await ui('button[aria-label="Copy"]').isDisabled(), true)
+    assert.equal(await copyDisabled(page), true)
     await addRow(page, ui, 'width', '350px')
-    assert.equal(await ui('button[aria-label="Copy"]').isDisabled(), false, 'a CSS change is enough without a comment')
+    assert.equal(await copyDisabled(page), false, 'a CSS change is enough without a comment')
     await page.close()
   })
 })
@@ -304,7 +311,7 @@ describe('slots', () => {
     await ui('img[alt=Before]').hover()
     await ui('button[aria-label="Clear before image"]').click()
     assert.equal(await ui('img[alt=Before]').count(), 0)
-    assert.equal(await ui('button[aria-label="Copy"]').isDisabled(), true, 'Copy waits for a Before')
+    assert.equal(await copyDisabled(page), true, 'Copy waits for a Before')
 
     // A pasted image fills the empty Before first.
     await page.evaluate(async () => {
@@ -316,7 +323,7 @@ describe('slots', () => {
     await page.keyboard.press('ControlOrMeta+V')
     await ui('img[alt=Before]').waitFor({ timeout: 5000 })
     assert.equal(await ui('img[alt=After]').count(), 0)
-    assert.equal(await ui('button[aria-label="Copy"]').isDisabled(), false)
+    assert.equal(await copyDisabled(page), false)
 
     // Select on page hides the card; a drag fills After and brings it back.
     await ui('button:has-text("Select on page")').click()
@@ -413,6 +420,63 @@ describe('layout stays put', () => {
     assert.equal(await ui('input[placeholder=after]').count(), 0, 'no row yet')
     await page.keyboard.press('Escape')
     await ui('input[placeholder=after]').waitFor({ timeout: 2000 })
+    await page.close()
+  })
+})
+
+describe('keyboard and pointer', () => {
+  test('a focused button shows its focus ring', async () => {
+    const { page, ui } = await open('/')
+    await pick(page, ui, 'button.btn', 0.25)
+    await ui('button[aria-label="Add CSS property"]').focus()
+    const shadow = await ui('button[aria-label="Add CSS property"]').evaluate((b) => getComputedStyle(b).boxShadow)
+    assert.notEqual(shadow, 'none', 'ring-* utilities resolve inside the shadow root')
+    await page.close()
+  })
+
+  test('↓ and ↵ pick an element without a mouse; Esc gives focus back to the toolbar', async () => {
+    const { page, ui } = await open('/')
+    await key(page, 'ArrowDown')
+    assert.ok(await selected(page), 'the keys start from the middle of the screen')
+    await key(page, 'Enter')
+    await ui('img[alt=Before]').waitFor({ timeout: 20_000 })
+    await key(page, 'Escape')
+    assert.equal(await page.evaluate(() => document.querySelector('pinspec-ui').shadowRoot.activeElement?.getAttribute('aria-label')), 'Select an element')
+    await page.close()
+  })
+
+  test('the toolbar drags with the main button only and stays on screen when the window shrinks', async () => {
+    const { page, ui } = await open('/')
+    const bar = ui('.cursor-grab')
+    const start = await bar.boundingBox()
+    const edge = { x: start.x + 3, y: start.y + start.height / 2 }
+    await page.mouse.move(edge.x, edge.y)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(edge.x - 200, edge.y - 200, { steps: 4 })
+    await page.mouse.up({ button: 'right' })
+    assert.deepEqual(await bar.boundingBox(), start, 'a right-button drag does nothing')
+    await page.mouse.move(edge.x, edge.y)
+    await page.mouse.down()
+    await page.mouse.move(1080, 680, { steps: 6 })
+    await page.mouse.up()
+    await page.setViewportSize({ width: 600, height: 400 })
+    await page.waitForTimeout(200)
+    const after = await bar.boundingBox()
+    assert.ok(after.x + after.width <= 600 && after.y + after.height <= 400, `toolbar at ${after.x},${after.y} is on screen`)
+    await page.close()
+  })
+
+  test('the { } picker moves through properties with the arrow keys', async () => {
+    const { page, ui } = await open('/')
+    await pick(page, ui, 'button.btn', 0.25)
+    await ui('button[aria-label="Add CSS property"]').click()
+    await page.waitForTimeout(200)
+    await key(page, 'ArrowDown')
+    await key(page, 'ArrowDown')
+    const focused = () => page.evaluate(() => document.querySelector('pinspec-ui').shadowRoot.activeElement?.getAttribute('role'))
+    assert.equal(await focused(), 'checkbox')
+    await key(page, 'Space')
+    assert.equal(await ui('[role=checkbox][aria-checked=true]').count(), 1)
     await page.close()
   })
 })

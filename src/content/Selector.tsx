@@ -35,7 +35,7 @@ const boxRect = (b: Box) =>
  * Crosshair selection. A transparent layer over the page catches the pointer,
  * so page clicks never fire; the element under it is found by hit-testing.
  * ↑ climbs to the parent, ↓ steps back down (or into the child under the
- * pointer), Esc cancels. Dragging draws a box instead, for parts of a page
+ * pointer), ↵ picks, Esc cancels. Dragging draws a box instead, for parts of a page
  * that aren't elements of their own, such as frames drawn on a canvas.
  */
 export function Selector({ onPick, onCancel }: Props) {
@@ -98,8 +98,12 @@ export function Selector({ onPick, onCancel }: Props) {
           press.current = null
           setBox(null)
         } else onCancel()
-      } else if (e.key === 'ArrowUp') up()
-      else if (e.key === 'ArrowDown') down()
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        // Without a pointer on the page, the keys start from the middle of the screen.
+        if (!target) hitTest(window.innerWidth / 2, window.innerHeight / 2)
+        else if (e.key === 'ArrowUp') up()
+        else down()
+      } else if (e.key === 'Enter' && target) onPick(target, null)
       else return
       e.preventDefault()
       e.stopPropagation()
@@ -129,6 +133,12 @@ export function Selector({ onPick, onCancel }: Props) {
       <div
         className="pointer-events-auto fixed inset-0 z-10 cursor-crosshair"
         onMouseMove={(e) => {
+          // The button was released somewhere we didn't hear (a context menu, another window): drop the box.
+          if (press.current && !(e.buttons & 1)) {
+            press.current = null
+            setBox(null)
+            return
+          }
           point.current = { x: e.clientX, y: e.clientY }
           const start = press.current
           if (start && (box || Math.hypot(e.clientX - start.x, e.clientY - start.y) > DRAG_START)) {
@@ -155,30 +165,33 @@ export function Selector({ onPick, onCancel }: Props) {
             style={{
               left: labelLeft,
               maxWidth: window.innerWidth - labelLeft - 8,
-              top: rect.top > 24 ? rect.top - 22 : Math.min(rect.bottom + 4, window.innerHeight - 22),
+              top: labelTop(rect),
             }}
           >
             <span className="min-w-0 truncate" dir="rtl">
               {/* rtl so a long path is cut at its start, keeping the selected element visible */}
               <bdi>
                 {crumbs.slice(0, -1).map((c, i) => (
-                  <span key={i} className="text-white/70">
+                  <span key={i} className="text-white/85">
                     {c} ›{' '}
                   </span>
                 ))}
                 <span className="font-semibold">{crumbs.at(-1)}</span>
               </bdi>
             </span>
-            <span className="shrink-0 text-white/80">
+            <span className="shrink-0 text-white">
               {Math.round(rect.width)} × {Math.round(rect.height)}
             </span>
-            <span className="shrink-0 text-white/60">↑↓</span>
+            <span className="shrink-0 text-white/85">↑↓ ↵</span>
           </div>
         </>
       )}
     </>
   )
 }
+
+/** Above the rect, or below it when there's no room above, always inside the window. */
+const labelTop = (r: DOMRect) => (r.top > 24 ? r.top - 22 : Math.min(r.bottom + 4, window.innerHeight - 22))
 
 function BoxOutline({ rect }: { rect: DOMRect }) {
   return (
@@ -189,7 +202,7 @@ function BoxOutline({ rect }: { rect: DOMRect }) {
       />
       <div
         className="pointer-events-none fixed z-20 rounded bg-highlight px-1.5 py-0.5 font-mono text-[11px] leading-4 text-white shadow"
-        style={{ left: rect.left, top: rect.top > 24 ? rect.top - 22 : Math.min(rect.bottom + 4, window.innerHeight - 22) }}
+        style={{ left: rect.left, top: labelTop(rect) }}
       >
         {Math.round(rect.width)} × {Math.round(rect.height)}
       </div>

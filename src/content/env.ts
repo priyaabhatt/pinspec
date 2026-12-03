@@ -20,11 +20,6 @@ export function getHost() {
   return host
 }
 
-export function getShadow() {
-  if (!shadow) throw new Error('pinspec env not set')
-  return shadow
-}
-
 /** Root font size of the page, for rem tokens. */
 export function remPx() {
   return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16

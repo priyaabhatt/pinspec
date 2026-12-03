@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Copy, Crosshair, ImagePlus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -92,6 +92,12 @@ export function Card(p: Props) {
   /** Chosen once per element, from the card's height when it opens; null until measured. */
   const [side, setSide] = useState<{ el: Element; side: Side } | null>(null)
   const [focusRow, setFocusRow] = useState<number | null>(null)
+  /** Copy looks pressed for a moment when ⌘↵ triggers it. */
+  const [copyPressed, setCopyPressed] = useState(false)
+  const pressCopy = () => {
+    setCopyPressed(true)
+    window.setTimeout(() => setCopyPressed(false), 150)
+  }
   /** Rows the picker added as it closed, so the first can take focus. */
   const added = useRef<number[]>([])
 
@@ -152,6 +158,8 @@ export function Card(p: Props) {
     <div
       ref={ref}
       tabIndex={-1}
+      role="dialog"
+      aria-label="Pin"
       onMouseDown={(e) => {
         // Keep focus inside the card so ⌘V lands here.
         if (!(e.target as Element).closest('input, textarea, button')) {
@@ -162,6 +170,7 @@ export function Card(p: Props) {
       onKeyDown={(e) => {
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && p.canCopy) {
           e.preventDefault()
+          pressCopy()
           p.onCopy()
         } else if (e.key === 'Backspace' && !(e.target as Element).closest('input, textarea, button')) {
           e.preventDefault()
@@ -191,6 +200,7 @@ export function Card(p: Props) {
             value={p.comment}
             onChange={(e) => p.onComment(e.target.value)}
             rows={3}
+            aria-label="Comment"
             placeholder="What should change? Type or dictate (optional)."
             className="field-sizing-content min-h-[76px] w-full resize-none rounded-md border-0 bg-transparent p-1 text-sm leading-relaxed outline-none placeholder:text-muted-foreground"
           />
@@ -241,8 +251,14 @@ export function Card(p: Props) {
         )}
         <div className="ml-auto">
           <Tooltip label={p.canCopy ? 'Copy image and finish' : 'Add a comment, an After image or a CSS change first'} shortcut={MAC ? '⌘↵' : 'Ctrl+↵'}>
-            <span tabIndex={p.canCopy ? undefined : 0}>
-              <Button size="sm" aria-label="Copy" disabled={!p.canCopy} onClick={p.onCopy}>
+            {/* aria-disabled rather than disabled: it stays focusable, so the tooltip can say what's missing. */}
+            <Button
+              size="sm"
+              aria-disabled={!p.canCopy}
+              data-pressed={copyPressed || undefined}
+              onClick={p.canCopy ? p.onCopy : undefined}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:active:scale-100 data-pressed:scale-[0.97]"
+            >
                 <Copy className="size-3.5" />
                 {/* Both labels share one grid cell, so the button keeps the width of the longer one. */}
                 <span className="inline-grid">
@@ -251,8 +267,7 @@ export function Card(p: Props) {
                     Copying…
                   </span>
                 </span>
-              </Button>
-            </span>
+            </Button>
           </Tooltip>
         </div>
       </div>
@@ -281,7 +296,7 @@ function FilledSlot({ url, label, tagged, onClear }: { url: string; label: 'Befo
         type="button"
         aria-label={`Clear ${label.toLowerCase()} image`}
         onClick={onClear}
-        className="absolute top-3 right-3 rounded-full bg-background/90 p-1 text-muted-foreground opacity-0 shadow-sm transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
+        className="absolute top-3 right-3 rounded-full bg-background/90 p-1.5 text-muted-foreground opacity-0 shadow-sm group-hover:opacity-100 group-hover:transition-opacity group-hover:duration-150 group-hover:ease-out hover:text-foreground focus-visible:opacity-100 active:scale-90"
       >
         <X className="size-3.5" />
       </button>
@@ -322,6 +337,7 @@ function CssRowEditor({
   onChange: (patch: Partial<CssRow>) => void
   onRemove: () => void
 }) {
+  const problemId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (!focus) return
@@ -345,20 +361,29 @@ function CssRowEditor({
           onChange={(e) => onChange({ after: e.target.value })}
           placeholder="after"
           spellCheck={false}
+          aria-label={`${row.prop} after`}
           aria-invalid={view.problem ? true : undefined}
+          aria-describedby={view.problem ? problemId : undefined}
           className={cn(
             'h-6 w-[96px] shrink-0 rounded border bg-background px-1.5 outline-none focus:ring-2 focus:ring-highlight/40',
             view.problem && 'border-destructive focus:ring-destructive/40',
           )}
         />
-        <button type="button" aria-label={`Remove ${row.prop}`} onClick={onRemove} className="text-muted-foreground hover:text-foreground">
+        {/* A 24px target that takes the layout room of its 14px icon. */}
+        <button
+          type="button"
+          aria-label={`Remove ${row.prop}`}
+          onClick={onRemove}
+          className="-m-[5px] flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+        >
           <X className="size-3.5" />
         </button>
       </div>
       {/* One line under every row, always: the snap hint or the problem appears in it without moving anything below. */}
-      <div className="mt-0.5 flex h-5 items-center justify-end gap-1.5 pr-[22px] text-[11px]">
+      {/* Polite, not an alert: the problem changes as you type and shouldn't interrupt each keystroke. */}
+      <div aria-live="polite" className="mt-0.5 flex h-5 items-center justify-end gap-1.5 pr-[22px] text-[11px]">
         {view.problem ? (
-          <span role="alert" className="truncate font-sans text-destructive">
+          <span id={problemId} className="truncate font-sans text-destructive">
             {view.problem}
           </span>
         ) : (
@@ -367,17 +392,20 @@ function CssRowEditor({
               <span className={cn('truncate', view.hint.struck ? 'text-muted-foreground line-through' : 'text-highlight')}>
                 {view.hint.text}
               </span>
-              <button
-                type="button"
-                onClick={() => onChange({ exact: !row.exact })}
-                className={cn(
-                  'rounded border px-1 leading-4',
-                  row.exact ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
-                )}
-                title={row.exact ? 'Using the typed value. Click to snap to the system.' : 'Snapped to the system. Click to use the exact value.'}
-              >
-                exact
-              </button>
+              <Tooltip label={row.exact ? 'Using the typed value. Click to snap to the system.' : 'Snapped to the system. Click to use the exact value.'}>
+                <button
+                  type="button"
+                  aria-pressed={row.exact}
+                  onClick={() => onChange({ exact: !row.exact })}
+                  // A pseudo-element widens the hit area without growing the reserved line.
+                  className={cn(
+                    "relative rounded border px-1 leading-4 after:absolute after:-inset-1 after:content-['']",
+                    row.exact ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  exact
+                </button>
+              </Tooltip>
             </>
           )
         )}

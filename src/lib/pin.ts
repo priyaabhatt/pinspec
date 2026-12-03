@@ -160,18 +160,13 @@ export class Pin {
     } catch (err) {
       if (generation !== this.generation) return { ok: false, error: null }
       this.set({ stage: 'selecting' })
-      return { ok: false, error: `Couldn't capture: ${(err as Error).message}` }
+      return { ok: false, error: `Couldn't capture: ${message(err)}` }
     }
   }
 
   /** Empty the Before; Copy waits until it's filled again. */
   clearBefore() {
     this.set({ before: null })
-  }
-
-  /** Fill the Before, e.g. from a pasted image. */
-  setBefore(before: HTMLCanvasElement) {
-    this.set({ before })
   }
 
   /** Set the card aside to select on the page for a slot. */
@@ -213,7 +208,7 @@ export class Pin {
     } catch (err) {
       if (generation !== this.generation) return { ok: false, error: null }
       this.set({ stage: 'card', grabbing: null })
-      return { ok: false, error: `Couldn't capture: ${(err as Error).message}` }
+      return { ok: false, error: `Couldn't capture: ${message(err)}` }
     }
   }
 
@@ -296,7 +291,7 @@ export class Pin {
     } catch (err) {
       if (id === this.copyId) this.set({ busy: false })
       if (generation !== this.generation) return { ok: false, error: null }
-      return { ok: false, error: `Couldn't copy: ${(err as Error)?.message ?? err}` }
+      return { ok: false, error: `Couldn't copy: ${message(err)}` }
     }
   }
 
@@ -351,3 +346,6 @@ function resolveAll(s: PinState, env: PinEnvironment) {
   const classes = s.element ? env.classes(s.element) : []
   return new Map(s.rows.map((r) => [r.id, resolveRow(r, s.designSystem!, classes, env.isValid)]))
 }
+
+/** What went wrong, from whatever was thrown. */
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
