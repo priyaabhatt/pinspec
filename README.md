@@ -55,9 +55,21 @@ Pin a change in Figma, the iOS Simulator or any Mac app: drag to capture the Bef
 2. Run **Capture Before** in Raycast. macOS asks for **Screen Recording** permission: turn on Raycast in System Settings → Privacy & Security → Screen Recording, then **quit and reopen Raycast**. A capture that shows only your wallpaper means the permission isn't active yet.
 3. Optional: give **Capture Before** a hotkey in Raycast Settings → Extensions → pinspec.
 
-Then drag over what you want to change. In the card: **⌘⇧A** captures the After, **⌘⇧V** pastes an image, **⌘E** adds a comment, **⌘⇧B** retakes the Before, and **↵** copies the image.
+Then drag over what you want to change. In the card: **⌘⇧A** captures the After, **⌘⇧V** pastes an image, **⌘E** adds a comment, **⌘⇧B** retakes the Before, **↵** copies the image, and **⌃X** starts over.
 
-To update, run `cd ~/pinspec && git pull && cd raycast && npm install && npm run dev`, then quit and reopen Raycast if the icon looks old. [raycast/README.md](raycast/README.md) has every shortcut.
+To update, run `cd ~/pinspec && git pull && cd raycast && npm install && npm run dev`. [raycast/README.md](raycast/README.md) has every shortcut.
+
+If Raycast still shows an old icon or old behaviour after updating, clear its copy of the extension:
+
+1. Quit Raycast (⌘Q from its menu bar icon).
+2. Run:
+   ```sh
+   rm -rf ~/.config/raycast/extensions/pinspec
+   cd ~/pinspec/raycast && npm run dev
+   ```
+3. When it's ready, press Ctrl+C and reopen Raycast.
+
+If that isn't enough, open Raycast Settings → Extensions, right-click **pinspec** under Development, choose **Uninstall**, and run `npm run dev` again.
 
 ### Your own version
 
