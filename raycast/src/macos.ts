@@ -3,7 +3,7 @@
 // (Cocoa through osascript) to draw the handoff image and copy it.
 
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { layoutFrame, type Size } from './layout'
@@ -21,7 +21,8 @@ export function imagePath(dir: string, slot: string) {
  * cancels). Returns the path, or null when cancelled.
  */
 export async function captureArea(path: string): Promise<string | null> {
-  await run('/usr/sbin/screencapture', ['-i', '-x', path])
+  // Esc may end screencapture with an error code; no file means cancelled either way.
+  await run('/usr/sbin/screencapture', ['-i', '-x', path]).catch(() => {})
   return existsSync(path) ? path : null
 }
 
@@ -69,7 +70,13 @@ export async function copyHandoff(input: { before: string; after: string | null;
   const spec = { ...input, comment: tidy(input.comment), layout: layoutFrame(before, after) }
   const specPath = `${input.out}.json`
   writeFileSync(specPath, JSON.stringify(spec))
-  await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', DRAW, specPath])
+  try {
+    await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', DRAW, specPath])
+  } finally {
+    // The image is on the clipboard; nothing on disk is needed after.
+    rmSync(specPath, { force: true })
+    rmSync(input.out, { force: true })
+  }
 }
 
 /**
@@ -107,7 +114,7 @@ function run(argv) {
   // Measure the comment to size the image.
   const comment = spec.comment ? text(spec.comment, attrs(26, WEIGHT.regular, INK)) : null
   const commentH = comment
-    ? Math.ceil(comment.boundingRectWithSizeOptions($.NSMakeSize(TEXT_W, 100000), LINE_FRAGMENT_ORIGIN).size.height)
+    ? Math.ceil(comment.boundingRectWithSizeOptionsContext($.NSMakeSize(TEXT_W, 100000), LINE_FRAGMENT_ORIGIN, null).size.height)
     : 0
   const W = L.width
   const H = Math.ceil(PAD + L.frame.height + (comment ? 44 + 22 + 14 + commentH : 0) + PAD)
@@ -122,7 +129,7 @@ function run(argv) {
   ctx.setImageInterpolation(INTERPOLATION_HIGH)
 
   WHITE.setFill
-  $.NSRectFill($.NSMakeRect(0, 0, W, H))
+  $.NSBezierPath.fillRect($.NSMakeRect(0, 0, W, H))
 
   // The frame and the lines between columns.
   LINE.setStroke
@@ -165,7 +172,7 @@ function run(argv) {
     let y = PAD + f.height + 44
     text('COMMENT', attrs(15, WEIGHT.bold, FAINT, 1.5)).drawAtPoint($.NSMakePoint(PAD, H - y - 18))
     y += 22 + 14
-    comment.drawWithRectOptions(flip(PAD, y, TEXT_W, commentH), LINE_FRAGMENT_ORIGIN)
+    comment.drawWithRectOptionsContext(flip(PAD, y, TEXT_W, commentH), LINE_FRAGMENT_ORIGIN, null)
   }
 
   $.NSGraphicsContext.restoreGraphicsState
