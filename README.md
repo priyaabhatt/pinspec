@@ -20,6 +20,8 @@ When a designer hands a developer a screenshot, the coding agent has to guess wh
 
 ## Install
 
+### Chrome extension
+
 **With a coding agent (easiest):** paste this into Claude Code, Codex or Cursor:
 
 > Install the pinspec Chrome extension for me by following https://github.com/priyaabhatt/pinspec/blob/main/INSTALL.md
@@ -38,9 +40,28 @@ The agent downloads pinspec and opens Chrome's extensions page; you then click t
 
 To update, run `git -C ~/pinspec-extension pull` and click ↻ on pinspec's card in `chrome://extensions`. [INSTALL.md](INSTALL.md) has the details, other browsers and troubleshooting.
 
-**On a Mac, in any app?** The [Raycast extension](raycast/README.md) pins a change in Figma, the Simulator or any app: drag to capture the Before, add an After and a comment, and copy the same handoff image. It has no CSS rows, since it can't read a web page.
+### Raycast extension (macOS, any app)
 
-**Want your own version?** Fork the repository and build it yourself: [BUILD-YOUR-OWN.md](BUILD-YOUR-OWN.md) covers copying, building, renaming, sharing with your team and pulling in later updates.
+Pin a change in Figma, the iOS Simulator or any Mac app: drag to capture the Before, add an After and a comment, and copy the same handoff image. It has no CSS rows, since it can't read a web page. Needs [Raycast](https://www.raycast.com) and [Node.js](https://nodejs.org) 22 or newer.
+
+1. Download pinspec's source and build the extension into Raycast:
+   ```sh
+   git clone https://github.com/priyaabhatt/pinspec.git ~/pinspec
+   cd ~/pinspec/raycast
+   npm install
+   npm run dev
+   ```
+   When it says it's ready, press Ctrl+C. pinspec stays in Raycast.
+2. Run **Capture Before** in Raycast. macOS asks for **Screen Recording** permission: turn on Raycast in System Settings → Privacy & Security → Screen Recording, then **quit and reopen Raycast**. A capture that shows only your wallpaper means the permission isn't active yet.
+3. Optional: give **Capture Before** a hotkey in Raycast Settings → Extensions → pinspec.
+
+Then drag over what you want to change. In the card: **⌘⇧A** captures the After, **⌘⇧V** pastes an image, **⌘E** adds a comment, **⌘⇧B** retakes the Before, and **↵** copies the image.
+
+To update, run `cd ~/pinspec && git pull && cd raycast && npm install && npm run dev`, then quit and reopen Raycast if the icon looks old. [raycast/README.md](raycast/README.md) has every shortcut.
+
+### Your own version
+
+Fork the repository and build it yourself: [BUILD-YOUR-OWN.md](BUILD-YOUR-OWN.md) covers copying, building, renaming, sharing with your team and pulling in later updates.
 
 ## Usage
 
