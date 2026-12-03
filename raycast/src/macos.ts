@@ -10,6 +10,19 @@ import { layoutFrame, type Size } from './layout'
 
 const run = promisify(execFile)
 
+/**
+ * Run a JXA script. On failure, the error is osascript's own message (the line
+ * that says what went wrong), not Node's, which starts with the whole script.
+ */
+async function jxa(script: string, args: string[]) {
+  try {
+    return await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script, ...args])
+  } catch (err) {
+    const stderr = String((err as { stderr?: string }).stderr ?? '').trim()
+    throw new Error(stderr || (err as Error).message.split('\n').pop() || 'osascript failed')
+  }
+}
+
 /** A fresh path for an image in the extension's own folder. */
 export function imagePath(dir: string, slot: string) {
   mkdirSync(dir, { recursive: true })
@@ -42,7 +55,7 @@ export async function pasteImage(path: string): Promise<string | null> {
       data.writeToFileAtomically(argv[0], true)
       return 'ok'
     }`
-  const { stdout } = await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script, path])
+  const { stdout } = await jxa(script, [path])
   return stdout.trim() === 'ok' && existsSync(path) ? path : null
 }
 
@@ -63,18 +76,33 @@ export function tidy(comment: string) {
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
-/** Draw the handoff image, save it to `out` and put it on the clipboard. */
-export async function copyHandoff(input: { before: string; after: string | null; comment: string; out: string }) {
+export interface HandoffInput {
+  before: string
+  after: string | null
+  comment: string
+  /** Where the PNG is written. */
+  out: string
+}
+
+/** Draw the handoff image to `out` and put it on the clipboard. */
+export async function drawHandoff(input: HandoffInput) {
   const before = await pointSize(input.before)
   const after = input.after ? await pointSize(input.after) : null
   const spec = { ...input, comment: tidy(input.comment), layout: layoutFrame(before, after) }
   const specPath = `${input.out}.json`
   writeFileSync(specPath, JSON.stringify(spec))
   try {
-    await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', DRAW, specPath])
+    await jxa(DRAW, [specPath])
   } finally {
-    // The image is on the clipboard; nothing on disk is needed after.
     rmSync(specPath, { force: true })
+  }
+}
+
+/** Draw the handoff image onto the clipboard; nothing is left on disk. */
+export async function copyHandoff(input: HandoffInput) {
+  try {
+    await drawHandoff(input)
+  } finally {
     rmSync(input.out, { force: true })
   }
 }
@@ -109,12 +137,21 @@ function run(argv) {
     if (kern) d.setObjectForKey($.NSNumber.numberWithDouble(kern), 'NSKern')
     return d
   }
-  const text = (s, a) => $.NSAttributedString.alloc.initWithStringAttributes(s, a)
+  // Text is drawn with NSString's own drawing methods: the JXA bridge can't make an
+  // NSAttributedString (its initWithString:attributes: comes back undefined).
+  // A real drawing context, not null: JXA passes null as NSNull, which AppKit then calls methods on.
+  const drawing = $.NSStringDrawingContext.alloc.init
+  const text = (s, a) => ({
+    size: $(s).sizeWithAttributes(a),
+    drawAt: (x, y) => $(s).drawAtPointWithAttributes($.NSMakePoint(x, y), a),
+    measure: (w) => $(s).boundingRectWithSizeOptionsAttributesContext($.NSMakeSize(w, 100000), LINE_FRAGMENT_ORIGIN, a, drawing).size,
+    drawIn: (r) => $(s).drawWithRectOptionsAttributesContext(r, LINE_FRAGMENT_ORIGIN, a, drawing),
+  })
 
   // Measure the comment to size the image.
   const comment = spec.comment ? text(spec.comment, attrs(26, WEIGHT.regular, INK)) : null
   const commentH = comment
-    ? Math.ceil(comment.boundingRectWithSizeOptionsContext($.NSMakeSize(TEXT_W, 100000), LINE_FRAGMENT_ORIGIN, null).size.height)
+    ? Math.ceil(comment.measure(TEXT_W).height)
     : 0
   const W = L.width
   const H = Math.ceil(PAD + L.frame.height + (comment ? 44 + 22 + 14 + commentH : 0) + PAD)
@@ -165,15 +202,15 @@ function run(argv) {
     box.setLineWidth(1)
     box.stroke
     // Centred in the 22pt box; Cocoa draws text up from its bottom edge.
-    label.drawAtPoint($.NSMakePoint(t.x + 7.5, H - t.y - 22 + (22 - label.size.height) / 2))
+    label.drawAt(t.x + 7.5, H - t.y - 22 + (22 - label.size.height) / 2)
   }
 
   // The comment, when there is one.
   if (comment) {
     let y = PAD + f.height + 44
-    text('COMMENT', attrs(15, WEIGHT.bold, FAINT, 1.5)).drawAtPoint($.NSMakePoint(PAD, H - y - 18))
+    text('COMMENT', attrs(15, WEIGHT.bold, FAINT, 1.5)).drawAt(PAD, H - y - 18)
     y += 22 + 14
-    comment.drawWithRectOptionsContext(flip(PAD, y, TEXT_W, commentH), LINE_FRAGMENT_ORIGIN, null)
+    comment.drawIn(flip(PAD, y, TEXT_W, commentH))
   }
 
   $.NSGraphicsContext.restoreGraphicsState

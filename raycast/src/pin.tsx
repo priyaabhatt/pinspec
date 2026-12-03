@@ -5,6 +5,7 @@ import {
   Action,
   ActionPanel,
   Alert,
+  Clipboard,
   Detail,
   Form,
   Icon,
@@ -73,9 +74,11 @@ export default function Pin() {
       await clearPin()
       await showHUD('Copied. Paste it into your agent')
     } catch (err) {
+      const message = (err as Error).message
       toast.style = Toast.Style.Failure
       toast.title = "Couldn't copy"
-      toast.message = (err as Error).message
+      toast.message = message
+      toast.primaryAction = { title: 'Copy Error', onAction: () => Clipboard.copy(message) }
     }
   }
 
