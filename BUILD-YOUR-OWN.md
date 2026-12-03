@@ -67,7 +67,7 @@ Common first changes:
 | The copied image's layout | `src/content/compose.ts` |
 | How CSS changes are worded | `src/lib/cssRow.ts` |
 
-The README's [project structure](README.md#project-structure) lists every other part, and [`GLOSSARY.md`](GLOSSARY.md) defines the terms the code uses.
+The README's [project structure](README.md#project-structure) maps the folders, and [`GLOSSARY.md`](GLOSSARY.md) defines the terms the code uses.
 
 Before you share a change, run the same checks pinspec's CI runs:
 
