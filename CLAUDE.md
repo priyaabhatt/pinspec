@@ -14,7 +14,7 @@
 
 ## Checks before pushing
 
-`npm run typecheck`, `npm test`, `npm run test:e2e` and `npm run build` must all pass. For the e2e tests here, set `PINSPEC_CHROMIUM=/opt/pw-browsers/chromium` if Playwright's own Chromium isn't installed.
+`npm run typecheck`, `npm test`, `npm run test:e2e` and `npm run build` must all pass. Changes under `raycast/` also need `npm run typecheck`, `npm test` and `npm run lint` there; its drawing runs only on macOS, so say so when it's untested. For the e2e tests here, set `PINSPEC_CHROMIUM=/opt/pw-browsers/chromium` if Playwright's own Chromium isn't installed.
 
 ## Skills
 

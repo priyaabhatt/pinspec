@@ -38,6 +38,8 @@ The agent downloads pinspec and opens Chrome's extensions page; you then click t
 
 To update, run `git -C ~/pinspec-extension pull` and click ↻ on pinspec's card in `chrome://extensions`. [INSTALL.md](INSTALL.md) has the details, other browsers and troubleshooting.
 
+**On a Mac, in any app?** The [Raycast extension](raycast/README.md) pins a change in Figma, the Simulator or any app: drag to capture the Before, add an After and a comment, and copy the same handoff image. It has no CSS rows, since it can't read a web page.
+
 **Want your own version?** Fork the repository and build it yourself: [BUILD-YOUR-OWN.md](BUILD-YOUR-OWN.md) covers copying, building, renaming, sharing with your team and pulling in later updates.
 
 ## Usage

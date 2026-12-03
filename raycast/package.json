@@ -1,0 +1,46 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "pinspec",
+  "title": "pinspec",
+  "description": "Pin a UI change in any app and copy it as one before/after image your coding agent can act on.",
+  "icon": "icon.png",
+  "author": "priyaabhatt",
+  "license": "MIT",
+  "categories": [
+    "Design Tools",
+    "Developer Tools"
+  ],
+  "commands": [
+    {
+      "name": "pin",
+      "title": "Pin a UI Change",
+      "subtitle": "pinspec",
+      "description": "Capture a Before from any app, add an After and a comment, and copy one handoff image.",
+      "mode": "view"
+    },
+    {
+      "name": "capture",
+      "title": "Capture Before",
+      "subtitle": "pinspec",
+      "description": "Drag over any app to capture the Before, then open the pin.",
+      "mode": "no-view"
+    }
+  ],
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types src/*.test.ts"
+  },
+  "dependencies": {
+    "@raycast/api": "2.13.1"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "2.2.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "eslint": "9.39.1",
+    "typescript": "5.6.3"
+  }
+}
