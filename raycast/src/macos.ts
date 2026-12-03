@@ -10,6 +10,19 @@ import { layoutFrame, type Size } from './layout'
 
 const run = promisify(execFile)
 
+/**
+ * Run a JXA script. On failure, the error is osascript's own message (the line
+ * that says what went wrong), not Node's, which starts with the whole script.
+ */
+async function jxa(script: string, args: string[]) {
+  try {
+    return await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script, ...args])
+  } catch (err) {
+    const stderr = String((err as { stderr?: string }).stderr ?? '').trim()
+    throw new Error(stderr || (err as Error).message.split('\n').pop() || 'osascript failed')
+  }
+}
+
 /** A fresh path for an image in the extension's own folder. */
 export function imagePath(dir: string, slot: string) {
   mkdirSync(dir, { recursive: true })
@@ -42,7 +55,7 @@ export async function pasteImage(path: string): Promise<string | null> {
       data.writeToFileAtomically(argv[0], true)
       return 'ok'
     }`
-  const { stdout } = await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script, path])
+  const { stdout } = await jxa(script, [path])
   return stdout.trim() === 'ok' && existsSync(path) ? path : null
 }
 
@@ -63,18 +76,33 @@ export function tidy(comment: string) {
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
-/** Draw the handoff image, save it to `out` and put it on the clipboard. */
-export async function copyHandoff(input: { before: string; after: string | null; comment: string; out: string }) {
+export interface HandoffInput {
+  before: string
+  after: string | null
+  comment: string
+  /** Where the PNG is written. */
+  out: string
+}
+
+/** Draw the handoff image to `out` and put it on the clipboard. */
+export async function drawHandoff(input: HandoffInput) {
   const before = await pointSize(input.before)
   const after = input.after ? await pointSize(input.after) : null
   const spec = { ...input, comment: tidy(input.comment), layout: layoutFrame(before, after) }
   const specPath = `${input.out}.json`
   writeFileSync(specPath, JSON.stringify(spec))
   try {
-    await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', DRAW, specPath])
+    await jxa(DRAW, [specPath])
   } finally {
-    // The image is on the clipboard; nothing on disk is needed after.
     rmSync(specPath, { force: true })
+  }
+}
+
+/** Draw the handoff image onto the clipboard; nothing is left on disk. */
+export async function copyHandoff(input: HandoffInput) {
+  try {
+    await drawHandoff(input)
+  } finally {
     rmSync(input.out, { force: true })
   }
 }

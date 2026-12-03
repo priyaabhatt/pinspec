@@ -50,3 +50,26 @@ jobs:
       - run: npm run typecheck
       - run: npx eslint src && npx prettier --check src
       - run: npx ray build -e dist
+
+  raycast-macos:
+    # The Raycast extension draws with Cocoa through osascript, which only runs
+    # on macOS: draw sample handoff images on a Mac and read them back off the clipboard.
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: raycast
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: raycast/package-lock.json
+      - run: npm ci
+      - run: npx --yes tsx@4.19.2 scripts/check-draw.ts draw-check
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raycast-draw-check
+          path: raycast/draw-check
+
