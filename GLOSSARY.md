@@ -65,7 +65,7 @@ The handoff image's CSS rows, each written as one instruction, e.g. "Change the 
 _Avoid_: CSS table, diff
 
 **Handoff image**:
-The single PNG a copy produces: Before and After in one frame at one scale, side by side or stacked when both are wide (or just the element, when there's no After), then the changes and the comment.
+The single PNG a copy produces: Before and After in one frame at one scale, stacked when both are big wide sections, otherwise side by side (or just the element, when there's no After), then the changes and the comment.
 _Avoid_: export, screenshot, spec image
 
 **Copy**:
