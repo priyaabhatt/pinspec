@@ -30,3 +30,23 @@ jobs:
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium
       - run: npm run test:e2e
+
+  raycast:
+    # The Raycast extension in raycast/. Its drawing runs on macOS only, so CI
+    # checks types, the layout tests, lint and the Raycast build.
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: raycast
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: raycast/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx eslint src && npx prettier --check src
+      - run: npx ray build -e dist

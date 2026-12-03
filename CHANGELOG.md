@@ -4,6 +4,7 @@
 
 ### New
 
+- **Raycast extension** for macOS: pin a change in any app (Figma, the Simulator, native apps) and copy the same before/after handoff image. See `raycast/README.md`.
 - **Drag a box to pin any part of the page.** Click still picks an element; press and drag draws a box, and Before is exactly that box. Works on canvas-drawn boards such as Figma's, where a frame isn't an element of its own.
 - **Clear or replace either image.** Hover the Before or After and click ✕. An empty slot takes a pasted image (⌘V fills Before first, then After) or **Select on page**, which sets the card aside while you click or drag on the page.
 - **The comment is optional.** Copy works once there's a comment, an After or a CSS change.
