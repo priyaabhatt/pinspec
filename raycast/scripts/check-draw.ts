@@ -29,19 +29,23 @@ const cases = [
   },
 ]
 
-let failed = 0
-for (const c of cases) {
-  const file = join(out, `${c.name}.png`)
-  try {
-    await drawHandoff({ before: c.before, after: c.after, comment: c.comment, out: file })
-    if (!existsSync(file)) throw new Error('no PNG was written')
-    const size = await pointSize(file)
-    const pasted = await pasteImage(join(out, `${c.name}-from-clipboard.png`))
-    if (!pasted) throw new Error('the image is not on the clipboard')
-    console.log(`ok   ${c.name}: ${Math.round(size.width)}×${Math.round(size.height)}pt, on the clipboard`)
-  } catch (err) {
-    failed++
-    console.log(`FAIL ${c.name}: ${(err as Error).message}`)
+async function main() {
+  let failed = 0
+  for (const c of cases) {
+    const file = join(out, `${c.name}.png`)
+    try {
+      await drawHandoff({ before: c.before, after: c.after, comment: c.comment, out: file })
+      if (!existsSync(file)) throw new Error('no PNG was written')
+      const size = await pointSize(file)
+      const pasted = await pasteImage(join(out, `${c.name}-from-clipboard.png`))
+      if (!pasted) throw new Error('the image is not on the clipboard')
+      console.log(`ok   ${c.name}: ${Math.round(size.width)}×${Math.round(size.height)}pt, on the clipboard`)
+    } catch (err) {
+      failed++
+      console.log(`FAIL ${c.name}: ${(err as Error).message}`)
+    }
   }
+  return failed
 }
-process.exit(failed ? 1 : 0)
+
+main().then((failed) => process.exit(failed ? 1 : 0))
