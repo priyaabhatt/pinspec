@@ -1,6 +1,8 @@
-// Draws the final handoff image: Before | After (or just the element when
-// there's no After), the changes as sentences and the comment.
+// Draws the final handoff image: the frame layout module's Before and After
+// (side by side or stacked, or just the element), the changes as sentences
+// and the comment.
 
+import { MIN_W, PAD, layoutFrame } from '@/lib/frameLayout'
 import type { Picture } from '@/lib/pin'
 
 export interface ComposeInput {
@@ -12,20 +14,9 @@ export interface ComposeInput {
   comment: string
 }
 
-/** The image is this wide unless the pictures need more room to stay at full size. */
-const MIN_W = 1200
-/** Past this, pictures are shrunk to fit rather than the image growing further. */
-const MAX_W = 2400
-const PAD = 40
 /** Text wraps at the narrow width, so lines stay readable in a wide image. */
 const TEXT_W = MIN_W - PAD * 2
 const SCALE = 2
-// Tall enough that stitched captures of long elements stay readable.
-const MAX_PICTURE_H = 1160
-/** Room around each picture inside the frame, and above it for the tag. */
-const CELL_PAD = 32
-const TAG_ROOM = 48
-const MIN_FRAME_H = 160
 const BULLET = 32
 const CHANGE_LINE = 32
 const CHANGE_GAP = 8
@@ -65,13 +56,6 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
   return out
 }
 
-/** Wide enough for the pictures at full CSS size, within MIN_W and MAX_W. */
-function widthFor(pictures: Picture[]) {
-  const dpr = window.devicePixelRatio || 1
-  const needed = pictures.reduce((sum, p) => sum + p.width / dpr + CELL_PAD * 2, 0) + PAD * 2
-  return Math.round(Math.min(MAX_W, Math.max(MIN_W, needed)))
-}
-
 /**
  * Draw a picture shrunk to w × h. A single big downscale on a canvas blurs
  * fine text, so large shrinks happen in halving steps first.
@@ -95,35 +79,15 @@ function drawSharp(ctx: CanvasRenderingContext2D, img: Picture, x: number, y: nu
   ctx.drawImage(src, x, y, w, h)
 }
 
-/**
- * Lay the pictures out side by side in one frame, all at the same scale so
- * Before and After compare honestly: as large as the frame allows, never past
- * 2× CSS size so screenshots stay sharp. Each column is as wide as its picture
- * plus padding, and leftover width is shared out in proportion.
- */
-function layout(pictures: Picture[], frameW: number) {
-  const dpr = window.devicePixelRatio || 1
-  const css = pictures.map((p) => ({ w: p.width / dpr, h: p.height / dpr }))
-  const room = frameW - pictures.length * CELL_PAD * 2
-  const s = Math.min(2, room / css.reduce((sum, c) => sum + c.w, 0), MAX_PICTURE_H / Math.max(...css.map((c) => c.h)))
-  const sizes = css.map((c) => ({ w: c.w * s, h: c.h * s }))
-  const base = sizes.map((z) => z.w + CELL_PAD * 2)
-  const total = base.reduce((a, b) => a + b, 0)
-  const cols = base.map((b) => (b / total) * frameW)
-  return { sizes, cols, pictureH: Math.max(...sizes.map((z) => z.h)) }
-}
-
 export function compose(input: ComposeInput): HTMLCanvasElement {
   // Measure pass on a scratch context, then draw.
   const scratch = document.createElement('canvas').getContext('2d')!
-  // With no After the element is the only picture, untagged.
+  // Pictures are laid out at their CSS size; screenshots carry devicePixelRatio pixels per point.
+  const dpr = window.devicePixelRatio || 1
+  const pts = (p: Picture) => ({ width: p.width / dpr, height: p.height / dpr })
   const pictures = input.after ? [input.before, input.after] : [input.before]
-  const tags = input.after ? ['before', 'after'] : []
-  const W = widthFor(pictures)
-  const frameW = W - PAD * 2
-  const { sizes, cols, pictureH } = layout(pictures, frameW)
-  const top = tags.length ? TAG_ROOM : CELL_PAD
-  const frameH = Math.max(MIN_FRAME_H, top + pictureH + CELL_PAD)
+  const L = layoutFrame(pts(input.before), input.after && pts(input.after))
+  const W = L.width
 
   scratch.font = `400 26px ${SANS}`
   const commentLines = wrap(scratch, input.comment, TEXT_W)
@@ -131,7 +95,7 @@ export function compose(input: ComposeInput): HTMLCanvasElement {
   const changeLines = input.changes.map((c) => wrap(scratch, c, TEXT_W - BULLET))
 
   let h = PAD
-  h += frameH
+  h += L.frame.height
   if (changeLines.length) h += 44 + 22 + 14 + changeLines.flat().length * CHANGE_LINE + (changeLines.length - 1) * CHANGE_GAP
   if (input.comment) h += 44 + 22 + 14 + commentLines.length * 36
   h += PAD
@@ -170,27 +134,25 @@ export function compose(input: ComposeInput): HTMLCanvasElement {
 
   let y = PAD
 
-  // 1. One white frame: Before | After (or just the element), split by a line
+  // 1. One white frame: Before and After side by side or stacked (or just the element), split by a line
+  const f = L.frame
   ctx.strokeStyle = C.line
   ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.roundRect(PAD + 0.5, y + 0.5, frameW - 1, frameH - 1, 6)
+  ctx.roundRect(f.x + 0.5, f.y + 0.5, f.width - 1, f.height - 1, 6)
   ctx.stroke()
-  let x = PAD
+  for (const d of L.dividers) {
+    ctx.beginPath()
+    ctx.moveTo(d.x1 + 0.5, d.y1 + 0.5)
+    ctx.lineTo(d.x2 + 0.5, d.y2 + 0.5)
+    ctx.stroke()
+  }
   pictures.forEach((img, i) => {
-    if (i) {
-      ctx.beginPath()
-      ctx.moveTo(x + 0.5, y)
-      ctx.lineTo(x + 0.5, y + frameH)
-      ctx.stroke()
-    }
-    const z = sizes[i]
-    // Centred in the room below the tags.
-    drawSharp(ctx, img, x + (cols[i] - z.w) / 2, y + top + (frameH - top - CELL_PAD - z.h) / 2, z.w, z.h)
-    if (tags[i]) tag(tags[i], x + 10, y + 10)
-    x += cols[i]
+    const r = L.pictures[i]
+    drawSharp(ctx, img, r.x, r.y, r.width, r.height)
   })
-  y += frameH
+  for (const t of L.tags) tag(t.text, t.x, t.y)
+  y += f.height
 
   // 2. Changes, one sentence per CSS row
   if (changeLines.length) {

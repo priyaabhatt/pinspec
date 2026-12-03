@@ -12,6 +12,7 @@
 
 ### Changed
 
+- When Before and After are both wide, the copied image stacks them, Before above After, instead of shrinking them side by side.
 - New icon: a note pinned to an orange square.
 - The copied image shows Before and After in one white frame with small before/after tags, both at the same scale, instead of grey panels.
 - With no After and no CSS change, the copied image shows just the element, untagged.
