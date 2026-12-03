@@ -137,12 +137,19 @@ function run(argv) {
     if (kern) d.setObjectForKey($.NSNumber.numberWithDouble(kern), 'NSKern')
     return d
   }
-  const text = (s, a) => $.NSAttributedString.alloc.initWithStringAttributes(s, a)
+  // Text is drawn with NSString's own drawing methods: the JXA bridge can't make an
+  // NSAttributedString (its initWithString:attributes: comes back undefined).
+  const text = (s, a) => ({
+    size: $(s).sizeWithAttributes(a),
+    drawAt: (x, y) => $(s).drawAtPointWithAttributes($.NSMakePoint(x, y), a),
+    measure: (w) => $(s).boundingRectWithSizeOptionsAttributesContext($.NSMakeSize(w, 100000), LINE_FRAGMENT_ORIGIN, a, null).size,
+    drawIn: (r) => $(s).drawWithRectOptionsAttributesContext(r, LINE_FRAGMENT_ORIGIN, a, null),
+  })
 
   // Measure the comment to size the image.
   const comment = spec.comment ? text(spec.comment, attrs(26, WEIGHT.regular, INK)) : null
   const commentH = comment
-    ? Math.ceil(comment.boundingRectWithSizeOptionsContext($.NSMakeSize(TEXT_W, 100000), LINE_FRAGMENT_ORIGIN, null).size.height)
+    ? Math.ceil(comment.measure(TEXT_W).height)
     : 0
   const W = L.width
   const H = Math.ceil(PAD + L.frame.height + (comment ? 44 + 22 + 14 + commentH : 0) + PAD)
@@ -193,15 +200,15 @@ function run(argv) {
     box.setLineWidth(1)
     box.stroke
     // Centred in the 22pt box; Cocoa draws text up from its bottom edge.
-    label.drawAtPoint($.NSMakePoint(t.x + 7.5, H - t.y - 22 + (22 - label.size.height) / 2))
+    label.drawAt(t.x + 7.5, H - t.y - 22 + (22 - label.size.height) / 2)
   }
 
   // The comment, when there is one.
   if (comment) {
     let y = PAD + f.height + 44
-    text('COMMENT', attrs(15, WEIGHT.bold, FAINT, 1.5)).drawAtPoint($.NSMakePoint(PAD, H - y - 18))
+    text('COMMENT', attrs(15, WEIGHT.bold, FAINT, 1.5)).drawAt(PAD, H - y - 18)
     y += 22 + 14
-    comment.drawWithRectOptionsContext(flip(PAD, y, TEXT_W, commentH), LINE_FRAGMENT_ORIGIN, null)
+    comment.drawIn(flip(PAD, y, TEXT_W, commentH))
   }
 
   $.NSGraphicsContext.restoreGraphicsState
