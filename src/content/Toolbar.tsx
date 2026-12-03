@@ -73,7 +73,7 @@ export function Toolbar({ selecting, toast, selectRef, onSelect, onClose }: Prop
     <div
       ref={ref}
       onPointerDown={onPointerDown}
-      className="pointer-events-auto fixed z-30 flex cursor-grab items-center gap-1 rounded-xl border border-white/10 bg-toolbar p-1.5 text-toolbar-foreground shadow-float active:cursor-grabbing"
+      className="pointer-events-auto fixed z-30 flex cursor-grab items-center gap-1 rounded-xl border border-white/20 bg-toolbar p-1.5 text-toolbar-foreground shadow-float active:cursor-grabbing"
       style={pos ? { left: pos.x, top: pos.y } : { left: '50%', bottom: 24, transform: 'translateX(-50%)' }}
     >
       <Tooltip label={selecting ? 'Selecting… click an element' : 'Select an element'} shortcut={selecting ? 'Esc to cancel' : undefined}>

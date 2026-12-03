@@ -40,7 +40,9 @@ interface Props {
 }
 
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform)
-const CARD_W = 560
+const MAX_CARD_W = 560
+/** As wide as it can be up to 560px, so a narrow window still fits the whole card. */
+const cardWidth = () => Math.min(MAX_CARD_W, window.innerWidth - MARGIN * 2)
 const MARGIN = 10
 /** Room kept free at the bottom for the floating toolbar. */
 const TOOLBAR_ROOM = 72
@@ -53,8 +55,9 @@ function chooseSide(rect: DOMRect, h: number): Side {
   const vh = window.innerHeight - TOOLBAR_ROOM
   if (rect.bottom + MARGIN + h <= vh - MARGIN) return 'below'
   if (rect.top - MARGIN - h >= MARGIN) return 'above'
-  if (rect.right + MARGIN + CARD_W <= vw - MARGIN) return 'right'
-  if (rect.left - MARGIN - CARD_W >= MARGIN) return 'left'
+  const w = cardWidth()
+  if (rect.right + MARGIN + w <= vw - MARGIN) return 'right'
+  if (rect.left - MARGIN - w >= MARGIN) return 'left'
   return 'over'
 }
 
@@ -67,8 +70,11 @@ function chooseSide(rect: DOMRect, h: number): Side {
 function place(rect: DOMRect, side: Side): CSSProperties {
   const vw = window.innerWidth
   const vh = window.innerHeight - TOOLBAR_ROOM
-  const clampLeft = (x: number) => Math.min(Math.max(MARGIN, x), vw - CARD_W - MARGIN)
-  const fromBottom = (y: number) => window.innerHeight - y
+  const w = cardWidth()
+  // Clamped to the right edge first, then the left, so the card never starts off screen.
+  const clampLeft = (x: number) => Math.max(MARGIN, Math.min(x, vw - w - MARGIN))
+  // Above the element, the card's bottom stays clear of the toolbar.
+  const fromBottom = (y: number) => Math.max(window.innerHeight - y, TOOLBAR_ROOM)
   switch (side) {
     case 'below':
       return { left: clampLeft(rect.left), top: rect.bottom + MARGIN, maxHeight: vh - MARGIN - (rect.bottom + MARGIN) }
@@ -77,11 +83,11 @@ function place(rect: DOMRect, side: Side): CSSProperties {
     case 'right':
     case 'left': {
       const top = Math.min(Math.max(MARGIN, rect.top), vh - MARGIN - 160)
-      const left = side === 'right' ? rect.right + MARGIN : rect.left - MARGIN - CARD_W
+      const left = side === 'right' ? rect.right + MARGIN : rect.left - MARGIN - w
       return { left, top, maxHeight: vh - MARGIN - top }
     }
     case 'over':
-      return { left: vw - CARD_W - MARGIN, bottom: fromBottom(vh - MARGIN), maxHeight: vh - MARGIN * 2 }
+      return { left: clampLeft(vw), bottom: fromBottom(vh - MARGIN), maxHeight: vh - MARGIN * 2 }
   }
 }
 
@@ -178,7 +184,7 @@ export function Card(p: Props) {
         }
       }}
       className="pointer-events-auto fixed z-30 flex flex-col rounded-xl border bg-card text-card-foreground shadow-float outline-none"
-      style={{ ...style, width: CARD_W }}
+      style={{ ...style, width: cardWidth() }}
     >
       {/* Scrolls once the card reaches the window's edge; the footer with Copy stays put. */}
       <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-3">

@@ -42,14 +42,14 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, width: number): strin
       if (ctx.measureText(test).width > width && line.trim()) {
         out.push(line.trimEnd())
         line = w.trimStart()
-        // Break words longer than a line.
-        while (ctx.measureText(line).width > width) {
-          let i = line.length
-          while (i > 1 && ctx.measureText(line.slice(0, i)).width > width) i--
-          out.push(line.slice(0, i))
-          line = line.slice(i)
-        }
       } else line = test
+      // Break a word longer than a line (a URL), wherever it falls, even first.
+      while (ctx.measureText(line).width > width) {
+        let i = line.length
+        while (i > 1 && ctx.measureText(line.slice(0, i)).width > width) i--
+        out.push(line.slice(0, i))
+        line = line.slice(i)
+      }
     }
     out.push(line.trimEnd())
   }

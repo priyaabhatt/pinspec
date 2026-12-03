@@ -63,7 +63,12 @@ export function App({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [stage, pickerOpen, discard])
 
-  const pick = async (target: Element, box: Area | null) => report(await pin.pick(target, box))
+  const pick = async (target: Element, box: Area | null) => {
+    const outcome = await pin.pick(target, box)
+    report(outcome)
+    // Tall elements are stitched; wider than the window, the Before can only show what's on screen.
+    if (outcome.ok && !box && target.getBoundingClientRect().width > window.innerWidth + 1) flash('Wider than the window: cropped to what fits', 'ok')
+  }
 
   const toggleSelecting = () => {
     setPickerOpen(false)
