@@ -34,6 +34,8 @@
 }
 
 @theme inline {
+  /* A strong ease-out for UI motion: fast to respond, gentle to settle. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -76,5 +78,15 @@
 @layer base {
   * {
     border-color: var(--border);
+  }
+}
+
+/* Reduced motion: pinspec's few fades and press scales happen instantly. Scoped to the shadow root, so the page is untouched. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
   }
 }

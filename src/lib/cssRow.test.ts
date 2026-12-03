@@ -105,6 +105,15 @@ describe('a keyword row', () => {
   })
 })
 
+describe('a custom property row', () => {
+  it('names the property as code, and says Set when nothing was set before', () => {
+    const r = resolveRow(row({ prop: '--button-bg', before: '', after: 'red' }), ds, [], () => true)
+    expect(r.handoff).toBe('Set --button-bg to red.')
+    const s = resolveRow(row({ prop: '--gap', before: '8px', after: '12px' }), ds, [], () => true)
+    expect(s.handoff).toBe('Change --gap from 8px to 12px.')
+  })
+})
+
 describe('an empty row', () => {
   it('shows only its before value', () => {
     expect(resolve({}, ['w-58'])).toEqual({ before: 'w-58', hint: null, problem: null, preview: null, handoff: null })

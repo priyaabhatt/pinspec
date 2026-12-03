@@ -161,6 +161,9 @@ function lengthClass(prop: string, name: string, tailwind: boolean) {
   return name
 }
 
+/** How far a typed length may be from a token and still snap to it. */
+const MAX_SNAP_OFF = 0.15
+
 export function snapLength(prop: string, px: number, tokens: LengthToken[], tailwind: boolean, unit = 'px'): Snap | null {
   if (!tokens.length) return null
   let best = tokens[0]
@@ -169,6 +172,8 @@ export function snapLength(prop: string, px: number, tokens: LengthToken[], tail
     // On a tie, a Tailwind name (rounded-lg) beats an alias (var(--radius)).
     if (d < 0 || (d === 0 && isTailwindName(t.name, tailwind) && !isTailwindName(best.name, tailwind))) best = t
   }
+  // A token more than 15% away isn't the value the designer meant; leave it raw.
+  if (px !== 0 && Math.abs(best.px - px) / Math.abs(px) > MAX_SNAP_OFF) return null
   return {
     token: lengthClass(prop, best.name, tailwind),
     value: unit === 'px' ? fmtPx(best.px) : String(best.px),

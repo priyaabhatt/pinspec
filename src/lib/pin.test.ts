@@ -162,7 +162,7 @@ describe('filling a slot', () => {
     pin.setComment('wider')
     pin.clearBefore()
     expect(pin.get()).toMatchObject({ stage: 'card', before: null, canCopy: false })
-    pin.setBefore({ width: 5, height: 5 } as unknown as HTMLCanvasElement)
+    await pin.pasteImage(async () => after('blob:b'))
     expect(pin.get().canCopy).toBe(true)
   })
 

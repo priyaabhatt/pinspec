@@ -18,11 +18,22 @@ export default function shadowSafe() {
       const initials = []
       root.walkAtRules('property', (at) => {
         let initial
+        let syntax
         at.walkDecls('initial-value', (d) => (initial = d.value))
+        at.walkDecls('syntax', (d) => (syntax = d.value))
+        // A unitless 0 is fine for a registered <length>, but as a plain declaration it
+        // makes calc(2px + var(--tw-ring-offset-width)) invalid, which removed every focus ring.
+        if (initial === '0' && /length/.test(syntax ?? '')) initial = '0px'
         if (initial !== undefined) initials.push(decl({ prop: at.params.trim(), value: initial }))
         at.remove()
       })
       if (initials.length) {
+        // Tailwind ships its own copy of these initials for browsers without @property, in an
+        // @supports block inside @layer properties. It matches Chrome too and comes later, so it
+        // would override the corrected values above; ours cover every browser, so drop it.
+        root.walkAtRules('supports', (s) => {
+          if (s.parent?.type === 'atrule' && s.parent.name === 'layer' && s.parent.params === 'properties') s.remove()
+        })
         const r = rule({ selector: ':host, *, ::before, ::after, ::backdrop' })
         r.append(initials)
         root.prepend(atRule({ name: 'layer', params: 'properties', nodes: [r] }))

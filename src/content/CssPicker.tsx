@@ -30,6 +30,18 @@ export function CssPicker({ el, ds, open, onOpenChange, checked, onToggle }: Pro
   const [pending, setPending] = useState<Map<string, boolean>>(new Map())
   const isChecked = (prop: string) => pending.get(prop) ?? checked.has(prop)
   const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+
+  /** ↑ ↓ Home End move through the properties; ↑ from the first goes back to the filter. */
+  const moveFocus = (e: React.KeyboardEvent) => {
+    const items = [...(listRef.current?.querySelectorAll<HTMLElement>('[role=checkbox]') ?? [])]
+    const i = items.indexOf(e.target as HTMLElement)
+    if (i < 0) return
+    const next = { ArrowDown: items[i + 1], ArrowUp: i === 0 ? inputRef.current : items[i - 1], Home: items[0], End: items.at(-1) }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    next?.focus()
+  }
   const groups = useMemo(() => (el && open ? readStyles(el) : []), [el, open])
   const classes = el ? classList(el) : []
 
@@ -85,13 +97,16 @@ export function CssPicker({ el, ds, open, onOpenChange, checked, onToggle }: Pro
                 e.preventDefault()
                 toggle(first)
                 setFilter('')
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault()
+                listRef.current?.querySelector<HTMLElement>('[role=checkbox]')?.focus()
               }
             }}
             placeholder="Filter, or type any property"
             className="h-8 w-full rounded-md border bg-background px-2 font-mono text-xs outline-none focus:ring-2 focus:ring-ring/40"
           />
         </div>
-        <div className="overflow-y-auto p-1">
+        <div ref={listRef} onKeyDown={moveFocus} className="min-h-0 flex-1 overflow-y-auto p-1">
           {custom && (
             <button
               type="button"
@@ -121,7 +136,7 @@ export function CssPicker({ el, ds, open, onOpenChange, checked, onToggle }: Pro
                   >
                     <span
                       className={cn(
-                        'flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border border-muted-foreground/50',
+                        'flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border border-muted-foreground',
                         on && 'border-highlight bg-highlight text-white',
                       )}
                     >

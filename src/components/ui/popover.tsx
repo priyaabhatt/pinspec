@@ -5,7 +5,6 @@ import { usePortalContainer } from './portal'
 
 export const Popover = PopoverPrimitive.Root
 export const PopoverTrigger = PopoverPrimitive.Trigger
-export const PopoverAnchor = PopoverPrimitive.Anchor
 
 export function PopoverContent({
   className,
@@ -21,6 +20,8 @@ export function PopoverContent({
         sideOffset={sideOffset}
         className={cn(
           'pointer-events-auto z-50 rounded-lg border bg-popover text-popover-foreground shadow-float outline-none',
+          // Grows from the trigger on open; closing (Esc, a click away) is instant.
+          'origin-(--radix-popover-content-transform-origin) transition-[opacity,scale] duration-150 ease-out starting:scale-[0.97] starting:opacity-0',
           className,
         )}
         {...props}

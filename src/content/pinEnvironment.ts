@@ -18,15 +18,7 @@ export function pageEnvironment(): PinEnvironment {
     classes: classList,
     isValid: (prop, value) => CSS.supports(prop, value),
     preview: (el, values) => livePreview.sync(el, values),
-    render: async (h) =>
-      toPng(
-        compose({
-          before: h.before,
-          after: h.after,
-          changes: h.changes,
-          comment: tidy(h.comment),
-        }),
-      ),
+    render: async (h) => toPng(compose({ ...h, comment: tidy(h.comment) })),
     // Handing the clipboard a promise keeps the click's user activation alive
     // across the async capture and compose.
     writeImage: (png) => navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]),

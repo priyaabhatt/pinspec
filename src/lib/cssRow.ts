@@ -72,12 +72,15 @@ export function resolveRow(
     hint,
     problem: null,
     preview,
-    handoff: `Change the ${propName(row.prop)} from ${from} to ${to}.`,
+    // With nothing set before (an unset custom property), there's nothing to change from.
+    handoff: from ? `Change ${propName(row.prop)} from ${from} to ${to}.` : `Set ${propName(row.prop)} to ${to}.`,
   }
 }
 
-/** A property as words: color → text colour, background-color → background colour, font-style → font style. */
+/** A property as words: color → the text colour, background-color → the background colour, --gap stays --gap. */
 function propName(prop: string) {
-  if (prop === 'color') return 'text colour'
-  return prop.replace(/-color$/, ' colour').replace(/-/g, ' ')
+  // A custom property is code; write it as it's written in the stylesheet.
+  if (prop.startsWith('--')) return prop
+  if (prop === 'color') return 'the text colour'
+  return 'the ' + prop.replace(/-color$/, ' colour').replace(/-/g, ' ')
 }

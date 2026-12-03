@@ -235,3 +235,13 @@ describe('sites with Tailwind-style token names but no Tailwind, and arbitrary a
     expect(tw.nameBefore('width', '232px', ['dark:w-58', 'w-58'])).toBe('w-58')
   })
 })
+
+describe('snapping far from any token', () => {
+  it('leaves a value raw when the nearest token is more than 15% away', () => {
+    const site = createDesignSystem({ spacing: null, spaces: [], colors: [], radii: [], fontSizes: [{ name: '--text-lg', px: 11.25 }], fontWeights: [] }, page)
+    // 1.6rem on a 62.5% page is 16px; text-lg there is 11.25px, about 30% off.
+    expect(site.snap('font-size', '16px')).toBeNull()
+    expect(site.snap('font-size', '12px')?.token).toBe('var(--text-lg)')
+  })
+})
+

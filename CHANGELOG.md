@@ -12,6 +12,7 @@
 
 ### Changed
 
+- Buttons press in slightly, the { } picker grows from its trigger, toasts stay 4 seconds and fade out, and tooltips wait half a second; all of it is off with reduced motion, and nothing you trigger from the keyboard animates.
 - When Before and After are both wide, the copied image stacks them, Before above After, instead of shrinking them side by side.
 - New icon: a note pinned to an orange square.
 - The copied image shows Before and After in one white frame with small before/after tags, both at the same scale, instead of grey panels.
@@ -24,6 +25,10 @@
 
 ### Fixed
 
+- Focus rings show again on every button and input (a build step had been resetting them), and everything works from the keyboard: ↵ picks the highlighted element, the arrows move through the { } picker, and focus returns to the toolbar when a card closes.
+- The toolbar drags with the main button only, can't get stuck to the pointer, and stays on screen when the window shrinks.
+- In narrow windows the card fits the window; above an element near the bottom it stays clear of the toolbar.
+- A URL at the start of a comment wraps in the copied image and keeps its case; custom properties read as `Set --x to …`; a colour with an undefined variable and a token more than 15% away are left raw instead of snapped; an element wider than the window says it was cropped.
 - Nothing in the card jumps any more:
   - the card keeps the side it opened on and scrolls inside instead of flipping above the element as you type;
   - ticks in the { } picker are applied when it closes, so its list doesn't move under the pointer;

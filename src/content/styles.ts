@@ -43,6 +43,7 @@ const SHORTHANDS: Record<string, string[]> = {
   margin: ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'],
   'border-width': ['border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width'],
   'border-radius': ['border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius'],
+  'border-color': ['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color'],
 }
 
 export interface StyleEntry {
@@ -56,10 +57,6 @@ export function readValue(el: Element, prop: string): string {
   if (longhands) {
     const vals = longhands.map((p) => cs.getPropertyValue(p))
     return vals.every((v) => v === vals[0]) ? vals[0] : vals.join(' ')
-  }
-  if (prop === 'border-color') {
-    const sides = ['top', 'right', 'bottom', 'left'].map((s) => cs.getPropertyValue(`border-${s}-color`))
-    return sides.every((v) => v === sides[0]) ? sides[0] : sides.join(' ')
   }
   return cs.getPropertyValue(prop)
 }

@@ -20,11 +20,6 @@ export function getHost() {
   return host
 }
 
-export function getShadow() {
-  if (!shadow) throw new Error('pinspec env not set')
-  return shadow
-}
-
 /** Root font size of the page, for rem tokens. */
 export function remPx() {
   return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
@@ -62,8 +57,17 @@ export function parseColor(value: string): [number, number, number, number] | nu
   }
   const ctx = colorCtx!
   ctx.clearRect(0, 0, 1, 1)
+  // A value CSS accepts but the canvas can't resolve (var(), currentColor) leaves fillStyle unchanged:
+  // set two different colours first, and if neither is replaced the value isn't a colour here.
   ctx.fillStyle = '#000'
   ctx.fillStyle = v
+  const onBlack = ctx.fillStyle
+  ctx.fillStyle = '#fff'
+  ctx.fillStyle = v
+  if (onBlack !== ctx.fillStyle) {
+    colorCache.set(value.trim(), null)
+    return null
+  }
   ctx.fillRect(0, 0, 1, 1)
   const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
   // Premultiplied readback loses precision at low alpha; good enough for matching.
