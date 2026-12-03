@@ -1,7 +1,6 @@
 // The frame layout module: where the handoff image's pictures go. Before and
-// After sit in one white frame at one shared scale so they compare honestly,
-// side by side, or stacked when they're both wide enough that side by side
-// would shrink them more than stacking. Used by the Chrome extension's
+// After sit in one white frame at one shared scale so they compare honestly:
+// stacked when both are big wide sections, side by side otherwise. Used by the Chrome extension's
 // composer and the Raycast extension. Sizes are in points (CSS px). See
 // GLOSSARY.md ("Handoff image") and ADR 0001.
 
@@ -51,21 +50,23 @@ export const MIN_FRAME_H = 160
 export const MAX_PICTURE_H = 1160
 /** Never draw a picture past 2× its size, so it stays sharp. */
 const MAX_UPSCALE = 2
-/**
- * Stack only when side by side would shrink the pictures below their real
- * size, and stacking draws them clearly bigger.
- */
-const STACK_GAIN = 1.1
 
 export function layoutFrame(before: Size, after: Size | null): FrameLayout {
   if (!after) return sideBySide([before], false)
-  const side = sideBySide([before, after], true)
-  const stack = stacked([before, after])
-  const sideScale = scaleOf(side, before)
-  return sideScale < 1 && scaleOf(stack, before) > sideScale * STACK_GAIN ? stack : side
+  return shouldStack(before, after) ? stacked([before, after]) : sideBySide([before, after], true)
 }
 
-const scaleOf = (l: FrameLayout, before: Size) => l.pictures[0].width / before.width
+/**
+ * Stack when both pictures are wider than tall and too wide to sit side by
+ * side in the standard MIN_W frame: big wide sections such as a table or a
+ * header. Small bits, tall or square pictures, and a wide picture next to a
+ * tall one stay side by side.
+ */
+function shouldStack(before: Size, after: Size) {
+  const landscape = (s: Size) => s.width > s.height
+  const sideBySideWidth = before.width + after.width + CELL_PAD * 4 + PAD * 2
+  return landscape(before) && landscape(after) && sideBySideWidth > MIN_W
+}
 const clampWidth = (needed: number) => Math.round(Math.min(MAX_W, Math.max(MIN_W, needed)))
 
 /** Columns, each as wide as its picture plus padding; spare width is shared in proportion. */

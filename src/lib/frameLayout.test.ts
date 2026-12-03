@@ -46,19 +46,25 @@ describe('stacked', () => {
     ])
   })
 
-  it('only when side by side would shrink them', () => {
-    // Small enough to sit side by side at full size: no need to stack.
-    expect(layoutFrame({ width: 500, height: 80 }, { width: 500, height: 80 }).arrangement).toBe('side by side')
+  it('stacks two big wide sections, like a table before and after', () => {
+    // A friend's pair that used to come out side by side.
+    expect(layoutFrame({ width: 1240, height: 420 }, { width: 1200, height: 620 }).arrangement).toBe('stacked')
+    // Wide enough to fill half the standard frame each.
+    expect(layoutFrame({ width: 700, height: 300 }, { width: 700, height: 300 }).arrangement).toBe('stacked')
   })
 
-  it('draws them bigger than side by side would', () => {
-    const before = { width: 1300, height: 200 }
-    const after = { width: 1400, height: 500 }
-    const l = layoutFrame(before, after)
-    expect(l.arrangement).toBe('stacked')
-    // Side by side, both would have had to fit in MAX_W at once.
-    const sideScale = (MAX_W - PAD * 2 - CELL_PAD * 4) / (before.width + after.width)
-    expect(l.pictures[0].width / before.width).toBeGreaterThan(sideScale * 1.1)
+  it('keeps small wide bits side by side', () => {
+    expect(layoutFrame({ width: 200, height: 40 }, { width: 240, height: 40 }).arrangement).toBe('side by side')
+    expect(layoutFrame({ width: 420, height: 80 }, { width: 440, height: 80 }).arrangement).toBe('side by side')
+  })
+
+  it('keeps tall or square pictures side by side, however big', () => {
+    expect(layoutFrame({ width: 900, height: 1400 }, { width: 900, height: 1400 }).arrangement).toBe('side by side')
+    expect(layoutFrame({ width: 800, height: 800 }, { width: 800, height: 800 }).arrangement).toBe('side by side')
+  })
+
+  it('keeps a wide picture next to a tall one side by side', () => {
+    expect(layoutFrame({ width: 1500, height: 400 }, { width: 400, height: 860 }).arrangement).toBe('side by side')
   })
 })
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Before and After stack, Before above After, whenever both are big wide sections (wider than tall and too wide for half the image each). Small changes and tall pictures stay side by side.
+
 ## 0.2.0 (2026-11-18)
 
 ### New
