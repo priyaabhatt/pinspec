@@ -24,6 +24,12 @@
 
 ### Fixed
 
+- Nothing in the card jumps any more:
+  - the card keeps the side it opened on and scrolls inside instead of flipping above the element as you type;
+  - ticks in the { } picker are applied when it closes, so its list doesn't move under the pointer;
+  - a CSS row's hint line is always reserved, so typing a value doesn't push the rows below;
+  - Copy keeps its width while it says "Copying…";
+  - pasting an After no longer nudges the Before.
 - Dictated or pasted text and images reach the card on pages that intercept paste.
 - Shadows, focus rings, dashed borders and border colours render inside pinspec; a build step had been resetting them.
 - A copy that finishes after you've moved on no longer wipes the next pin.

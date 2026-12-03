@@ -363,6 +363,60 @@ describe('slots', () => {
   })
 })
 
+describe('layout stays put', () => {
+  // Nothing in the card should move unless the person moved it (see the fix-layout-shift checklist).
+  const rect = (page, sel) =>
+    page.evaluate((sel) => {
+      const r = document.querySelector('pinspec-ui').shadowRoot.querySelector(sel).getBoundingClientRect()
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height) }
+    }, sel)
+
+  test('the card keeps its side while the comment grows', async () => {
+    const { page, ui } = await open('/')
+    await pick(page, ui, '.activity li:nth-child(4)', 0.1)
+    const el = await page.locator('.activity li:nth-child(4)').boundingBox()
+    const before = await rect(page, '[tabindex="-1"]')
+    const below = before.top >= el.y + el.height
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.type(`line ${i}`)
+      await page.keyboard.press('Shift+Enter')
+    }
+    const after = await rect(page, '[tabindex="-1"]')
+    // It grows away from the element: the edge facing the element doesn't move.
+    if (below) assert.equal(after.top, before.top, 'the card stays below, top edge fixed')
+    else assert.equal(after.bottom, before.bottom, 'the card stays above, bottom edge fixed')
+    assert.equal(await page.evaluate(() => scrollY), 0, 'typing never scrolls the page')
+    await page.close()
+  })
+
+  test('a CSS row keeps its height as its hint or problem appears', async () => {
+    const { page, ui } = await open('/')
+    await pick(page, ui, 'button.btn', 0.25)
+    await addRow(page, ui, 'width', '')
+    const empty = await rect(page, '.font-mono.text-xs')
+    await page.keyboard.type('350px')
+    assert.equal((await rect(page, '.font-mono.text-xs')).height, empty.height, 'with a snap hint')
+    await page.keyboard.type('z')
+    assert.equal((await rect(page, '.font-mono.text-xs')).height, empty.height, 'with a problem')
+    await page.close()
+  })
+
+  test('ticks in the { } picker wait until it closes, so its list never moves under the pointer', async () => {
+    const { page, ui } = await open('/')
+    await pick(page, ui, 'button.btn', 0.25)
+    await ui('button[aria-label="Add CSS property"]').click()
+    await page.waitForTimeout(200)
+    const list = () => ui('[role=checkbox]').first().boundingBox()
+    const at = await list()
+    await ui('[role=checkbox]').first().click()
+    assert.deepEqual(await list(), at)
+    assert.equal(await ui('input[placeholder=after]').count(), 0, 'no row yet')
+    await page.keyboard.press('Escape')
+    await ui('input[placeholder=after]').waitFor({ timeout: 2000 })
+    await page.close()
+  })
+})
+
 describe('selection', () => {
   test('icons select as one svg, overlays are skipped, ↑ and ↓ move through the tree', async () => {
     const { page } = await open('/')
