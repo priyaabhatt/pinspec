@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Copy, Crosshair, ImagePlus, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -45,36 +45,67 @@ const MARGIN = 10
 /** Room kept free at the bottom for the floating toolbar. */
 const TOOLBAR_ROOM = 72
 
-function place(rect: DOMRect, h: number) {
+type Side = 'below' | 'above' | 'right' | 'left' | 'over'
+
+/** Where the card goes for an element, given the card's height when it opens. */
+function chooseSide(rect: DOMRect, h: number): Side {
   const vw = window.innerWidth
   const vh = window.innerHeight - TOOLBAR_ROOM
-  const left = Math.min(Math.max(MARGIN, rect.left), vw - CARD_W - MARGIN)
-  if (rect.bottom + MARGIN + h <= vh - MARGIN) return { left, top: rect.bottom + MARGIN }
-  if (rect.top - MARGIN - h >= MARGIN) return { left, top: rect.top - MARGIN - h }
-  if (rect.right + MARGIN + CARD_W <= vw - MARGIN) {
-    return { left: rect.right + MARGIN, top: Math.min(Math.max(MARGIN, rect.top), vh - h - MARGIN) }
+  if (rect.bottom + MARGIN + h <= vh - MARGIN) return 'below'
+  if (rect.top - MARGIN - h >= MARGIN) return 'above'
+  if (rect.right + MARGIN + CARD_W <= vw - MARGIN) return 'right'
+  if (rect.left - MARGIN - CARD_W >= MARGIN) return 'left'
+  return 'over'
+}
+
+/**
+ * The card's position on its side. The side is kept while the card is open:
+ * the card grows away from the element (down below it, up above it), and once
+ * it reaches the window's edge its contents scroll instead of the card jumping
+ * to another side.
+ */
+function place(rect: DOMRect, side: Side): CSSProperties {
+  const vw = window.innerWidth
+  const vh = window.innerHeight - TOOLBAR_ROOM
+  const clampLeft = (x: number) => Math.min(Math.max(MARGIN, x), vw - CARD_W - MARGIN)
+  const fromBottom = (y: number) => window.innerHeight - y
+  switch (side) {
+    case 'below':
+      return { left: clampLeft(rect.left), top: rect.bottom + MARGIN, maxHeight: vh - MARGIN - (rect.bottom + MARGIN) }
+    case 'above':
+      return { left: clampLeft(rect.left), bottom: fromBottom(rect.top - MARGIN), maxHeight: rect.top - MARGIN * 2 }
+    case 'right':
+    case 'left': {
+      const top = Math.min(Math.max(MARGIN, rect.top), vh - MARGIN - 160)
+      const left = side === 'right' ? rect.right + MARGIN : rect.left - MARGIN - CARD_W
+      return { left, top, maxHeight: vh - MARGIN - top }
+    }
+    case 'over':
+      return { left: vw - CARD_W - MARGIN, bottom: fromBottom(vh - MARGIN), maxHeight: vh - MARGIN * 2 }
   }
-  if (rect.left - MARGIN - CARD_W >= MARGIN) {
-    return { left: rect.left - MARGIN - CARD_W, top: Math.min(Math.max(MARGIN, rect.top), vh - h - MARGIN) }
-  }
-  return { left: vw - CARD_W - MARGIN, top: Math.max(MARGIN, vh - h - MARGIN) }
 }
 
 /** The annotation card, attached to the selected element like a Figma annotation. */
 export function Card(p: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const commentRef = useRef<HTMLTextAreaElement>(null)
-  const [height, setHeight] = useState(220)
+  /** Chosen once per element, from the card's height when it opens; null until measured. */
+  const [side, setSide] = useState<{ el: Element; side: Side } | null>(null)
   const [focusRow, setFocusRow] = useState<number | null>(null)
+  /** Rows the picker added as it closed, so the first can take focus. */
+  const added = useRef<number[]>([])
 
+  // Measured before the first paint, so the card never shows on a provisional side.
   useLayoutEffect(() => {
-    if (ref.current) setHeight(ref.current.offsetHeight)
-  })
+    if (ref.current && side?.el !== p.el) setSide({ el: p.el, side: chooseSide(p.rect, ref.current.offsetHeight) })
+  }, [p.el, p.rect, side])
   useLayoutEffect(() => {
     commentRef.current?.focus({ preventScroll: true })
   }, [p.el])
 
-  const pos = place(p.rect, height)
+  // Until the side is chosen the card is measured at its natural height, unclamped. That happens
+  // before the first paint, so it never shows there; it stays visible so the comment can take focus.
+  const style: CSSProperties = side?.el === p.el ? place(p.rect, side.side) : { ...place(p.rect, 'below'), maxHeight: undefined }
 
   /** Run an action whose button disappears, moving focus to the comment so the next ⌘V still lands in the card. */
   const keepFocus = (action: () => void) => {
@@ -138,9 +169,10 @@ export function Card(p: Props) {
         }
       }}
       className="pointer-events-auto fixed z-30 flex flex-col rounded-xl border bg-card text-card-foreground shadow-float outline-none"
-      style={{ left: pos.left, top: pos.top, width: CARD_W }}
+      style={{ ...style, width: CARD_W }}
     >
-      <div className="flex flex-col gap-2 p-3">
+      {/* Scrolls once the card reaches the window's edge; the footer with Copy stays put. */}
+      <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-3">
         <div className="flex gap-3">
           {p.beforeUrl ? (
             <FilledSlot url={p.beforeUrl} label="Before" tagged={!!p.after} onClear={() => keepFocus(p.onClearBefore)} />
@@ -192,12 +224,14 @@ export function Card(p: Props) {
             open={p.pickerOpen}
             onOpenChange={(open) => {
               p.onPickerOpen(open)
-              // Closing the picker moves you to the first row still waiting for an after value.
-              if (!open) setFocusRow(p.rows.find((r) => !r.after.trim())?.id ?? null)
+              // Closing the picker moves you to the first row still waiting for an after value:
+              // a row just added, or else an existing empty one.
+              if (!open) setFocusRow(added.current[0] ?? p.rows.find((r) => !r.after.trim())?.id ?? null)
+              added.current = []
             }}
             checked={new Set(p.rows.map((r) => r.prop))}
             onToggle={(prop, on) => {
-              if (on) p.onAddRow(prop)
+              if (on) added.current.push(p.onAddRow(prop))
               else {
                 const row = p.rows.find((r) => r.prop === prop)
                 if (row) p.onRemoveRow(row.id)
@@ -210,7 +244,13 @@ export function Card(p: Props) {
             <span tabIndex={p.canCopy ? undefined : 0}>
               <Button size="sm" aria-label="Copy" disabled={!p.canCopy} onClick={p.onCopy}>
                 <Copy className="size-3.5" />
-                {p.busy ? 'Copying…' : 'Copy'}
+                {/* Both labels share one grid cell, so the button keeps the width of the longer one. */}
+                <span className="inline-grid">
+                  <span className={cn('[grid-area:1/1]', p.busy && 'invisible')}>Copy</span>
+                  <span className={cn('[grid-area:1/1]', !p.busy && 'invisible')} aria-hidden={!p.busy}>
+                    Copying…
+                  </span>
+                </span>
               </Button>
             </span>
           </Tooltip>
@@ -220,7 +260,8 @@ export function Card(p: Props) {
   )
 }
 
-const SLOT = 'relative flex h-[132px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-lg border'
+// Same padding filled or empty: flex shares width after padding, so a difference would resize both slots on paste.
+const SLOT = 'relative flex h-[132px] min-w-0 flex-1 items-center justify-center overflow-hidden rounded-lg border p-2'
 
 function SlotLabel({ children }: { children: string }) {
   return (
@@ -233,7 +274,7 @@ function SlotLabel({ children }: { children: string }) {
 /** A filled slot: its image, its tag, and an ✕ on hover that empties it. */
 function FilledSlot({ url, label, tagged, onClear }: { url: string; label: 'Before' | 'After'; tagged: boolean; onClear: () => void }) {
   return (
-    <div className={cn(SLOT, 'group bg-muted p-2')}>
+    <div className={cn(SLOT, 'group bg-muted')}>
       <img src={url} alt={label} className="max-h-full max-w-full object-contain" />
       {tagged && <SlotLabel>{label}</SlotLabel>}
       <button
@@ -314,29 +355,33 @@ function CssRowEditor({
           <X className="size-3.5" />
         </button>
       </div>
-      {view.problem && (
-        <div role="alert" className="mt-0.5 pr-[22px] text-right font-sans text-[11px] text-destructive">
-          {view.problem}
-        </div>
-      )}
-      {view.hint && (
-        <div className="mt-0.5 flex items-center justify-end gap-1.5 pr-[22px] text-[11px]">
-          <span className={cn('truncate', view.hint.struck ? 'text-muted-foreground line-through' : 'text-highlight')}>
-            {view.hint.text}
+      {/* One line under every row, always: the snap hint or the problem appears in it without moving anything below. */}
+      <div className="mt-0.5 flex h-5 items-center justify-end gap-1.5 pr-[22px] text-[11px]">
+        {view.problem ? (
+          <span role="alert" className="truncate font-sans text-destructive">
+            {view.problem}
           </span>
-          <button
-            type="button"
-            onClick={() => onChange({ exact: !row.exact })}
-            className={cn(
-              'rounded border px-1 leading-4',
-              row.exact ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
-            )}
-            title={row.exact ? 'Using the typed value. Click to snap to the system.' : 'Snapped to the system. Click to use the exact value.'}
-          >
-            exact
-          </button>
-        </div>
-      )}
+        ) : (
+          view.hint && (
+            <>
+              <span className={cn('truncate', view.hint.struck ? 'text-muted-foreground line-through' : 'text-highlight')}>
+                {view.hint.text}
+              </span>
+              <button
+                type="button"
+                onClick={() => onChange({ exact: !row.exact })}
+                className={cn(
+                  'rounded border px-1 leading-4',
+                  row.exact ? 'border-foreground bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
+                )}
+                title={row.exact ? 'Using the typed value. Click to snap to the system.' : 'Snapped to the system. Click to use the exact value.'}
+              >
+                exact
+              </button>
+            </>
+          )
+        )}
+      </div>
     </div>
   )
 }

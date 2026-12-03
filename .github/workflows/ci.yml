@@ -33,7 +33,8 @@ jobs:
 
   raycast:
     # The Raycast extension in raycast/. Its drawing runs on macOS only, so CI
-    # checks types, the layout tests, lint and the Raycast build.
+    # checks types, lint and the Raycast build. Its layout is src/lib/frameLayout.ts,
+    # tested by the check job.
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -47,6 +48,5 @@ jobs:
           cache-dependency-path: raycast/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
       - run: npx eslint src && npx prettier --check src
       - run: npx ray build -e dist

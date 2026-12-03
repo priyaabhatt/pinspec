@@ -22,7 +22,7 @@ In the pin:
 | Capture a new Before | ⌘⇧B |
 | Start over | ⌃X |
 
-Copy needs a Before and an After or a comment. The image is the same as the Chrome extension's: Before and After in one white frame, tagged and at the same scale, with your comment below.
+Copy needs a Before and an After or a comment. The image is the same as the Chrome extension's: Before and After in one white frame, tagged and at the same scale (side by side, or stacked when both are wide), with your comment below.
 
 ## Install
 
@@ -43,9 +43,8 @@ The first capture asks you to give Raycast **Screen Recording** permission (Syst
 
 ```sh
 npm run typecheck
-npm test           # layout tests (no macOS needed)
 npm run lint
 npm run build
 ```
 
-`src/layout.ts` places the pictures by the same rules as the Chrome extension's `src/content/compose.ts`; change both together. `src/macos.ts` captures with `screencapture`, reads the clipboard and draws the image with Cocoa through `osascript` (JavaScript for Automation), so it only runs on macOS.
+`src/layout.ts` re-exports the frame layout the Chrome extension uses (`src/lib/frameLayout.ts`, tested there), so both lay out Before and After the same way. `src/macos.ts` captures with `screencapture`, reads the clipboard and draws the image with Cocoa through `osascript` (JavaScript for Automation), so it only runs on macOS.

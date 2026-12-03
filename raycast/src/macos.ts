@@ -137,10 +137,11 @@ function run(argv) {
   const frame = $.NSBezierPath.bezierPathWithRoundedRectXRadiusYRadius(flip(f.x + 0.5, f.y + 0.5, f.width - 1, f.height - 1), 6, 6)
   frame.setLineWidth(1)
   frame.stroke
-  for (const x of L.dividers) {
+  // Lines between the pictures: vertical side by side, horizontal when stacked.
+  for (const d of L.dividers) {
     const line = $.NSBezierPath.bezierPath
-    line.moveToPoint($.NSMakePoint(x + 0.5, H - f.y))
-    line.lineToPoint($.NSMakePoint(x + 0.5, H - f.y - f.height))
+    line.moveToPoint($.NSMakePoint(d.x1 + 0.5, H - d.y1 - 0.5))
+    line.lineToPoint($.NSMakePoint(d.x2 + 0.5, H - d.y2 - 0.5))
     line.setLineWidth(1)
     line.stroke
   }
