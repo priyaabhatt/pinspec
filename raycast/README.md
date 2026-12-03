@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` adds pinspec to Raycast and keeps it there after you stop it with Ctrl+C. To update later, `git pull` and run `npm run dev` again.
+`npm run dev` adds pinspec to Raycast and keeps it there after you stop it with Ctrl+C. To update later, `git pull` and run `npm run dev` again. If Raycast keeps an old icon, quit it, run `rm -rf ~/.config/raycast/extensions/pinspec`, run `npm run dev` again and reopen Raycast.
 
 The first capture asks you to give Raycast **Screen Recording** permission (System Settings → Privacy & Security → Screen Recording). Turn it on, then **quit and reopen Raycast**: macOS only applies the permission after a relaunch. A capture that shows only your desktop wallpaper means the permission isn't active yet.
 
