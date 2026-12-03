@@ -139,11 +139,13 @@ function run(argv) {
   }
   // Text is drawn with NSString's own drawing methods: the JXA bridge can't make an
   // NSAttributedString (its initWithString:attributes: comes back undefined).
+  // A real drawing context, not null: JXA passes null as NSNull, which AppKit then calls methods on.
+  const drawing = $.NSStringDrawingContext.alloc.init
   const text = (s, a) => ({
     size: $(s).sizeWithAttributes(a),
     drawAt: (x, y) => $(s).drawAtPointWithAttributes($.NSMakePoint(x, y), a),
-    measure: (w) => $(s).boundingRectWithSizeOptionsAttributesContext($.NSMakeSize(w, 100000), LINE_FRAGMENT_ORIGIN, a, null).size,
-    drawIn: (r) => $(s).drawWithRectOptionsAttributesContext(r, LINE_FRAGMENT_ORIGIN, a, null),
+    measure: (w) => $(s).boundingRectWithSizeOptionsAttributesContext($.NSMakeSize(w, 100000), LINE_FRAGMENT_ORIGIN, a, drawing).size,
+    drawIn: (r) => $(s).drawWithRectOptionsAttributesContext(r, LINE_FRAGMENT_ORIGIN, a, drawing),
   })
 
   // Measure the comment to size the image.
