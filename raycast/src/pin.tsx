@@ -172,7 +172,9 @@ function CommentForm({ pin, onSaved }: { pin: PinState; onSaved: () => Promise<v
 
 /** The card as markdown: the pictures, the comment, and what to do next. */
 function markdown(pin: PinState) {
-  const image = (label: string, path: string) => `**${label}**\n\n![${label}](${encodeURI(`file://${path}`)}?raycast-height=180)`
+  // Each image says how to retake it, so replacing one doesn't need the Actions menu.
+  const image = (label: string, path: string, retake: string) =>
+    `**${label}** · press **${retake}** to retake it\n\n![${label}](${encodeURI(`file://${path}`)}?raycast-height=180)`
   const parts = ['# Pin a UI change']
   if (!pin.before) {
     parts.push(
@@ -181,11 +183,12 @@ function markdown(pin: PinState) {
     parts.push('Or copy a screenshot and press **⌘⇧V** to paste it.')
     return parts.join('\n\n')
   }
-  parts.push(image('Before', pin.before))
-  parts.push(pin.after ? image('After', pin.after) : '**After** · optional. Press **⌘⇧A** to capture it, or **⌘⇧V** to paste one.')
+  parts.push(image('Before', pin.before, '⌘⇧B'))
+  parts.push(pin.after ? image('After', pin.after, '⌘⇧A') : '**After** · optional. Press **⌘⇧A** to capture it, or **⌘⇧V** to paste one.')
   parts.push(pin.comment ? `**Comment**\n\n${pin.comment}` : '**Comment** · optional. Press **⌘E** to write one.')
   parts.push(
     pin.after || pin.comment.trim() ? 'Press **↵** to copy the handoff image.' : 'Add an After or a comment, then press **↵** to copy.',
   )
+  parts.push('**⌘K** clears either image or starts over (**⌃X**).')
   return parts.join('\n\n')
 }
